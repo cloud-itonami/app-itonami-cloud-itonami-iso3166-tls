@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-tls
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.timorlestemarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-tls")
+  (:iri-base "https://itonami.cloud/ns/timor-leste-market-entry-compliance#")
+
+  (class :timor-leste-market-entry-compliance/StatuteCitation
+    (:extends [:kotoba/Resource])
+    (:implements [:timor-leste-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :timor-leste-market-entry-compliance/citationId)
+    (:required [:timor-leste-market-entry-compliance/citationId :timor-leste-market-entry-compliance/gazetteReference :timor-leste-market-entry-compliance/enactedDate :timor-leste-market-entry-compliance/instrumentType :timor-leste-market-entry-compliance/isCurrentlyInForce :timor-leste-market-entry-compliance/checkId])
+    (:invariant "A StatuteCitation must have a non-empty gazetteReference and an enactedDate; isCurrentlyInForce cannot be true if the statute has been repea")
+    (:meaning "governed-legal-instrument"))
+
+  (class :timor-leste-market-entry-compliance/GovernorCheck
+    (:extends [:kotoba/Resource])
+    (:implements [:timor-leste-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :timor-leste-market-entry-compliance/checkId)
+    (:required [:timor-leste-market-entry-compliance/checkId :timor-leste-market-entry-compliance/checkName :timor-leste-market-entry-compliance/statuteBasis :timor-leste-market-entry-compliance/valueCeilingUsd :timor-leste-market-entry-compliance/isBlocking :timor-leste-market-entry-compliance/factId])
+    (:invariant "Every GovernorCheck must be grounded by at least one StatuteCitation; valueCeilingUsd must be non-negative when present.")
+    (:meaning "compliance-gate"))
+
+  (class :timor-leste-market-entry-compliance/ProcurementPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:timor-leste-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :timor-leste-market-entry-compliance/phaseId)
+    (:required [:timor-leste-market-entry-compliance/phaseId :timor-leste-market-entry-compliance/phaseName :timor-leste-market-entry-compliance/sequenceOrder :timor-leste-market-entry-compliance/isTerminal :timor-leste-market-entry-compliance/enteredAt :timor-leste-market-entry-compliance/recordId :timor-leste-market-entry-compliance/ledgerEntryId])
+    (:invariant "ProcurementPhase sequenceOrder values must be unique and contiguous starting from 1; at most one phase may be terminal.")
+    (:meaning "lifecycle-state"))
+
+  (class :timor-leste-market-entry-compliance/MarketEntryRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:timor-leste-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :timor-leste-market-entry-compliance/recordId)
+    (:required [:timor-leste-market-entry-compliance/recordId :timor-leste-market-entry-compliance/entityName :timor-leste-market-entry-compliance/registrationDate :timor-leste-market-entry-compliance/estimatedContractValueUsd :timor-leste-market-entry-compliance/isDebarred])
+    (:invariant "A MarketEntryRecord cannot advance to a terminal ProcurementPhase if isDebarred is true or if any blocking GovernorCheck has failed.")
+    (:meaning "bidding-entity"))
+
+  (class :timor-leste-market-entry-compliance/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:timor-leste-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :timor-leste-market-entry-compliance/ledgerEntryId)
+    (:required [:timor-leste-market-entry-compliance/ledgerEntryId :timor-leste-market-entry-compliance/eventTimestamp :timor-leste-market-entry-compliance/eventType :timor-leste-market-entry-compliance/actorIdentity :timor-leste-market-entry-compliance/payloadHash :timor-leste-market-entry-compliance/recordId])
+    (:invariant "AuditLedgerEntry entries are append-only; once written, no property may be modified. payloadHash must be a valid SHA-256 hex string.")
+    (:meaning "immutable-audit-trail"))
+
+  (class :timor-leste-market-entry-compliance/CultureFact
+    (:extends [:kotoba/Resource])
+    (:implements [:timor-leste-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :timor-leste-market-entry-compliance/factId)
+    (:required [:timor-leste-market-entry-compliance/factId :timor-leste-market-entry-compliance/factText :timor-leste-market-entry-compliance/sourceUrl :timor-leste-market-entry-compliance/confidenceScore :timor-leste-market-entry-compliance/verifiedAt])
+    (:invariant "A CultureFact must have a sourceUrl pointing to a government-hosted domain; confidenceScore must be in [0.0, 1.0].")
+    (:meaning "grounded-knowledge"))
+
+  (relation :timor-leste-market-entry-compliance/governorCheckGroundedBy
+    (:from :timor-leste-market-entry-compliance/GovernorCheck)
+    (:to :timor-leste-market-entry-compliance/StatuteCitation)
+    (:foreign-key :timor-leste-market-entry-compliance/checkId))
+
+  (relation :timor-leste-market-entry-compliance/marketEntryRecordTraversesPhase
+    (:from :timor-leste-market-entry-compliance/MarketEntryRecord)
+    (:to :timor-leste-market-entry-compliance/ProcurementPhase)
+    (:foreign-key :timor-leste-market-entry-compliance/recordId))
+
+  (relation :timor-leste-market-entry-compliance/auditLedgerEntryRecordsTransition
+    (:from :timor-leste-market-entry-compliance/AuditLedgerEntry)
+    (:to :timor-leste-market-entry-compliance/ProcurementPhase)
+    (:foreign-key :timor-leste-market-entry-compliance/ledgerEntryId))
+
+  (relation :timor-leste-market-entry-compliance/cultureFactInformsGovernorCheck
+    (:from :timor-leste-market-entry-compliance/CultureFact)
+    (:to :timor-leste-market-entry-compliance/GovernorCheck)
+    (:foreign-key :timor-leste-market-entry-compliance/factId))
+
+  (relation :timor-leste-market-entry-compliance/marketEntryRecordGeneratesLedgerEntry
+    (:from :timor-leste-market-entry-compliance/MarketEntryRecord)
+    (:to :timor-leste-market-entry-compliance/AuditLedgerEntry)
+    (:foreign-key :timor-leste-market-entry-compliance/recordId))
+
+  (action :timor-leste-market-entry-compliance/register-market-entry
+    (:target :timor-leste-market-entry-compliance/MarketEntryRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new market-entry record for an entity seeking public-procurement registration in Timor-Leste."))
+
+  (action :timor-leste-market-entry-compliance/advance-procurement-phase
+    (:target :timor-leste-market-entry-compliance/ProcurementPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Transitions a market-entry record to the next procurement phase in the StateGraph lifecycle."))
+
+  (action :timor-leste-market-entry-compliance/execute-governor-check
+    (:target :timor-leste-market-entry-compliance/GovernorCheck)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Runs a single governor eligibility check against a market-entry record and records the outcome."))
+
+  (action :timor-leste-market-entry-compliance/append-audit-entry
+    (:target :timor-leste-market-entry-compliance/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends an immutable entry to the audit ledger capturing a state transition or governor decision."))
+
+  (action :timor-leste-market-entry-compliance/verify-culture-fact
+    (:target :timor-leste-market-entry-compliance/CultureFact)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a culture fact as independently verified against its primary government source."))
+
+)
